@@ -19,8 +19,8 @@ jobs:
       - name: Install dependencies
         run: npm install
         
-      - name: Build DMG
-        run: npm run build
+      - name: Build DMG only
+        run: npx electron-builder --mac
         
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
