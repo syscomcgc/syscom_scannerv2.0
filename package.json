@@ -1,0 +1,28 @@
+{
+  "name": "syscom-scanner",
+  "version": "1.0.0",
+  "description": "Syscom Accumulation Scanner - Cryptocurrency analysis tool",
+  "author": "Syscom",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --mac"
+  },
+  "build": {
+    "appId": "com.syscom.scanner",
+    "productName": "Syscom Scanner",
+    "win": {
+      "target": "portable",
+      "icon": null
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.finance",
+      "icon": null
+    }
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1"
+  }
+}

@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Syscom Accumulation Scanner</title>
+<style>
+:root{
+  --bg:#080b0e;--bg2:#0e1317;--bg3:#141a20;--bg4:#1a222a;
+  --border:#1e2830;--border2:#253040;
+  --text:#cdd6e0;--text2:#7a8fa0;--text3:#4a5f70;
+  --accent:#00c9a7;--warn:#f0a500;--danger:#e84040;
+  --up:#00c9a7;--dn:#e84040;
+  --vol:#4a9eff;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Courier New',monospace;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* HEADER */
+.header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--bg2);flex-wrap:wrap;gap:8px;}
+.logo{font-size:14px;font-weight:700;letter-spacing:2px;color:var(--accent);}
+.logo span{color:var(--text2);font-weight:400;}
+.hstat{font-size:11px;color:var(--text3);display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--text3);display:inline-block;margin-right:4px;}
+.dot.on{background:var(--accent);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* CONFIG */
+.config{background:var(--bg2);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;}
+.fg{display:flex;flex-direction:column;gap:3px;}
+.fg label{font-size:11px;color:var(--text2);font-weight:600;letter-spacing:0.5px;}
+.fg select,.fg input{font-size:12px;font-family:inherit;padding:5px 8px;background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:4px;height:30px;outline:none;}
+.fg input{width:110px;}
+.fg select{min-width:110px;}
+.fg select:focus,.fg input:focus{border-color:var(--accent);}
+
+.exgroup{display:flex;gap:6px;align-items:flex-end;}
+.exgroup .fg select{min-width:120px;}
+
+.vdiv{width:1px;background:var(--border2);height:30px;align-self:flex-end;}
+
+.btn{height:30px;padding:0 14px;border-radius:4px;font-size:11px;font-family:inherit;font-weight:700;cursor:pointer;border:none;letter-spacing:1px;text-transform:uppercase;transition:opacity .15s;}
+.btn:hover{opacity:.8;}
+.btn:disabled{opacity:.3;cursor:not-allowed;}
+.btn-scan{background:var(--accent);color:#000;}
+.btn-stop{background:var(--danger);color:#fff;}
+.btn-outline{background:transparent;color:var(--text2);border:1px solid var(--border2);}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent);opacity:1;}
+
+/* MODE BUTTONS */
+.btn-mode{background:var(--bg3);color:var(--text3);border:1px solid var(--border2);font-size:10px;padding:0 10px;}
+.btn-mode:hover{border-color:var(--accent);color:var(--text);}
+.btn-mode.active{background:rgba(0,201,167,.15);color:var(--accent);border-color:var(--accent);}
+.btn-mode#btn-scalp.active{background:rgba(240,165,0,.15);color:var(--warn);border-color:var(--warn);}
+
+/* VELAS INFO */
+.velas-info{font-size:11px;color:var(--text2);padding:8px 20px;background:var(--bg3);border-bottom:1px solid var(--border);display:flex;gap:20px;flex-wrap:wrap;align-items:center;}
+.velas-item{display:flex;gap:6px;align-items:center;}
+.velas-label{color:var(--text3);}
+.velas-value{color:var(--text);}
+.velas-value.warn{color:var(--warn);}
+.velas-value.ok{color:var(--accent);}
+
+/* TABS */
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--bg2);padding:0 20px;}
+.tab{padding:9px 14px;font-size:11px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;color:var(--text3);border-bottom:2px solid transparent;white-space:nowrap;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.cnt{font-size:10px;background:var(--bg4);padding:1px 5px;border-radius:8px;margin-left:4px;color:var(--text2);}
+
+/* PROGRESS / LOG */
+.progwrap{height:3px;background:var(--bg2);}
+.progbar{height:3px;background:var(--accent);width:0%;transition:width .2s;}
+.logbox{background:var(--bg2);border-bottom:1px solid var(--border);padding:6px 20px;font-size:11px;min-height:28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;}
+.logbox.ok{color:var(--accent);}
+.logbox.warn{color:var(--warn);}
+.logbox.err{color:var(--danger);}
+.logbox.info{color:var(--text2);}
+
+/* TABLE */
+.tw{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--text3);padding:7px 10px;text-align:left;border-bottom:1px solid var(--border);background:var(--bg2);cursor:pointer;user-select:none;white-space:nowrap;position:sticky;top:0;z-index:2;}
+th:hover{color:var(--text);}
+th.r{text-align:right;}
+th.act{color:var(--accent);}
+td{padding:7px 10px;border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:middle;}
+td.r{text-align:right;}
+.symcell{cursor:pointer;font-weight:700;color:var(--text);}
+.symcell:hover{color:var(--accent);text-decoration:underline;}
+.msg{text-align:center;padding:3rem;color:var(--text3);font-size:12px;letter-spacing:1px;}
+.up{color:var(--up);}
+.dn{color:var(--dn);}
+.muted{color:var(--text3);}
+
+/* SCORE */
+.score-wrap{display:flex;align-items:center;gap:6px;justify-content:flex-end;}
+.snum{font-size:13px;font-weight:700;min-width:26px;text-align:right;}
+.sbg{width:44px;height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;}
+.sbar{height:4px;border-radius:2px;}
+
+/* BADGE */
+.badge{font-size:9px;letter-spacing:1px;padding:2px 5px;border-radius:3px;text-transform:uppercase;font-weight:700;}
+.b-hot{background:rgba(0,201,167,.12);color:var(--accent);border:1px solid rgba(0,201,167,.3);}
+.b-warm{background:rgba(240,165,0,.1);color:var(--warn);border:1px solid rgba(240,165,0,.25);}
+.b-cold{background:rgba(74,95,112,.08);color:var(--text3);border:1px solid var(--border);}
+
+/* INDICADORES */
+.inds{display:flex;gap:3px;}
+.ind{font-size:9px;padding:1px 4px;border-radius:2px;border:1px solid var(--border);color:var(--text3);}
+.ind.on{color:var(--accent);border-color:rgba(0,201,167,.4);background:rgba(0,201,167,.07);}
+
+/* MODAL CHART */
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.88);z-index:100;align-items:center;justify-content:center;}
+.modal.open{display:flex;}
+.mbox{background:var(--bg2);border:1px solid var(--border2);border-radius:8px;width:93%;max-width:1100px;height:84vh;display:flex;flex-direction:column;}
+.mhdr{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);}
+.mtitle{font-size:14px;font-weight:700;color:var(--accent);letter-spacing:1px;}
+.msub{font-size:10px;color:var(--text3);margin-top:2px;}
+.mclose{background:transparent;border:1px solid var(--border2);color:var(--text2);font-size:14px;width:26px;height:26px;border-radius:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.mclose:hover{border-color:var(--danger);color:var(--danger);}
+.ifw{flex:1;overflow:hidden;border-radius:0 0 8px 8px;}
+.ifw iframe{width:100%;height:100%;border:none;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">Syscom <span>// Accumulation Scanner</span></div>
+  <div class="hstat">
+    <span><span class="dot" id="dot"></span><span id="hst">Listo</span></span>
+    <span id="htime">—</span>
+  </div>
+</div>
+
+<div class="config">
+
+  <div class="exgroup">
+    <div class="fg">
+      <label>Exchange</label>
+      <select id="exchange">
+        <option value="binance">Binance</option>
+      </select>
+    </div>
+    <div class="fg">
+      <label>Mercado</label>
+      <select id="market">
+        <option value="spot">Spot</option>
+        <option value="fut" selected>Futuros</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="vdiv"></div>
+
+  <div class="fg">
+    <label>Timeframe</label>
+    <select id="tf" onchange="updateVelasInfo()">
+      <option value="1m">1 min</option>
+      <option value="3m">3 min</option>
+      <option value="5m">5 min</option>
+      <option value="15m">15 min</option>
+      <option value="1h">1 hora</option>
+      <option value="4h" selected>4 horas</option>
+      <option value="1d">1 dia</option>
+    </select>
+  </div>
+  <div class="fg">
+    <label>Score min</label>
+    <input type="number" id="min-score" value="0" min="0" max="100">
+  </div>
+  <div class="fg">
+    <label>Acumulacion (dias)</label>
+    <input type="number" id="min-days" value="3" min="0" step="0.1" style="width:80px" oninput="updateVelasInfo()">
+  </div>
+  <div class="fg">
+    <label>Precio min ($)</label>
+    <input type="number" id="pmin" placeholder="sin limite" step="any" min="0">
+  </div>
+  <div class="fg">
+    <label>Precio max ($)</label>
+    <input type="number" id="pmax" placeholder="sin limite" step="any" min="0">
+  </div>
+
+  <div class="vdiv"></div>
+
+  <div style="display:flex;gap:6px;align-items:flex-end;">
+    <div class="fg">
+      <label>Modo</label>
+      <div style="display:flex;gap:4px;">
+        <button class="btn btn-mode active" id="btn-acum" onclick="setMode('acum')">ACUM</button>
+        <button class="btn btn-mode" id="btn-scalp" onclick="setMode('scalp')">SCALP</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="vdiv"></div>
+
+  <button class="btn btn-scan" id="btn-scan" onclick="startScan()">&#9654; Scan</button>
+  <button class="btn btn-stop" id="btn-stop" onclick="stopScan()" style="display:none">&#9632; Stop</button>
+
+  <div class="vdiv"></div>
+
+  <div style="display:flex;gap:6px;align-items:flex-end;">
+    <div class="fg">
+      <label>Buscar simbolo</label>
+      <input type="text" id="sinput" placeholder="BTC, SOL, ARIA..." style="width:140px;text-transform:uppercase">
+    </div>
+    <button class="btn btn-outline" onclick="searchOne()">Buscar</button>
+  </div>
+
+</div>
+
+<div class="velas-info" id="velas-info">
+  <div class="velas-item">
+    <span class="velas-label">Dias solicitados:</span>
+    <span class="velas-value" id="info-dias">3</span>
+  </div>
+  <div class="velas-item">
+    <span class="velas-label">Velas necesarias:</span>
+    <span class="velas-value" id="info-velas">18</span>
+  </div>
+  <div class="velas-item">
+    <span class="velas-label">Tiempo real:</span>
+    <span class="velas-value" id="info-tiempo">3.0 dias</span>
+  </div>
+  <div class="velas-item">
+    <span class="velas-label">Max dias config:</span>
+    <span class="velas-value" id="info-maxdias" style="color:var(--accent)">166.7</span>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" id="tab-main" onclick="switchTab('main')">Resultados <span class="cnt" id="cnt-main">0</span></div>
+  <div class="tab" id="tab-srch" onclick="switchTab('srch')" style="display:none">Busqueda</div>
+</div>
+
+<div class="progwrap"><div class="progbar" id="pbar"></div></div>
+<div class="logbox info" id="logbox">
+  <span id="logmsg">Selecciona exchange, mercado y presiona SCAN.</span>
+  <span id="logstats" style="color:var(--text3)"></span>
+</div>
+
+<div class="tw">
+  <table>
+    <thead>
+      <tr>
+        <th data-key="_i" onclick="sortBy(this)"># <span class="arr"></span></th>
+        <th data-key="sym" onclick="sortBy(this)">Par <span class="arr"></span></th>
+        <th data-key="price" class="r" onclick="sortBy(this)">Precio <span class="arr"></span></th>
+        <th data-key="chg" class="r" onclick="sortBy(this)">24h <span class="arr"></span></th>
+        <th data-key="volume" class="r" onclick="sortBy(this)">Volumen 24h <span class="arr"></span></th>
+        <th data-key="score" class="r act" onclick="sortBy(this)">Score <span class="arr">&#8595;</span></th>
+        <th data-key="atr" class="r" onclick="sortBy(this)">ATR ratio <span class="arr"></span></th>
+        <th data-key="adx" class="r" onclick="sortBy(this)">ADX <span class="arr"></span></th>
+        <th data-key="bbw" class="r" onclick="sortBy(this)">BB Width <span class="arr"></span></th>
+        <th data-key="vol" class="r" onclick="sortBy(this)">Vol ratio <span class="arr"></span></th>
+        <th data-key="volpct" class="r" onclick="sortBy(this)">Volatilidad <span class="arr"></span></th>
+        <th data-key="days" class="r" onclick="sortBy(this)"><span id="col-label">Acumulacion</span> <span class="arr"></span></th>
+        <th>Senasales</th>
+        <th data-key="estado" onclick="sortBy(this)">Estado <span class="arr"></span></th>
+      </tr>
+    </thead>
+    <tbody id="tbody">
+      <tr><td colspan="14" class="msg">Presiona SCAN para analizar el mercado.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- MODAL CHART -->
+<div class="modal" id="cmodal" onclick="bgClose(event)">
+  <div class="mbox">
+    <div class="mhdr">
+      <div>
+        <div class="mtitle" id="ctitle">—</div>
+        <div class="msub">TradingView · Haz clic en el grafico para interactuar · ESC para cerrar</div>
+      </div>
+      <button class="mclose" onclick="closeChart()">&#10006;</button>
+    </div>
+    <div class="ifw"><iframe id="ciframe" src=""></iframe></div>
+  </div>
+</div>
+
+<script>
+const API = {
+  binance: {
+    spot: { ticker: 'https://api.binance.com/api/v3/ticker/24hr', klines: 'https://api.binance.com/api/v3/klines' },
+    fut:  { ticker: 'https://fapi.binance.com/fapi/v1/ticker/24hr', klines: 'https://fapi.binance.com/fapi/v1/klines' }
+  }
+};
+
+const TF_CONFIG = {
+  '1m':  { min: 1,    tv: '1' },
+  '3m':  { min: 3,    tv: '3' },
+  '5m':  { min: 5,    tv: '5' },
+  '15m': { min: 15,   tv: '15' },
+  '1h':  { min: 60,   tv: '60' },
+  '4h':  { min: 240,  tv: '240' },
+  '1d':  { min: 1440, tv: 'D' }
+};
+
+const MAX_VELAS = 1000;
+
+let data  = { main:[], srch:[] };
+let currentMode = 'acum';
+let sk    = 'score';
+let sa    = false;
+let tab   = 'main';
+let abort = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('btn-acum').classList.toggle('active', mode === 'acum');
+  document.getElementById('btn-scalp').classList.toggle('active', mode === 'scalp');
+  const colLabel = document.getElementById('col-label');
+  if (colLabel) {
+    colLabel.textContent = mode === 'acum' ? 'Acumulacion' : 'Momentum';
+  }
+}
+
+function log(msg, cls='info') {
+  document.getElementById('logmsg').textContent = msg;
+  document.getElementById('logbox').className = 'logbox ' + cls;
+}
+function logStats(t) { document.getElementById('logstats').textContent = t; }
+function prog(p)     { document.getElementById('pbar').style.width = Math.min(100,p)+'%'; }
+
+function updateVelasInfo() {
+  const tf = document.getElementById('tf').value;
+  const days = parseFloat(document.getElementById('min-days').value) || 0;
+  const tfMin = TF_CONFIG[tf].min;
+  
+  const diasMaximos = (MAX_VELAS * tfMin) / (24 * 60);
+  const velasNecesarias = days * 24 * 60 / tfMin;
+  const excedeLimite = velasNecesarias > MAX_VELAS;
+  const modoScore = days === 0 || excedeLimite;
+  
+  let velasUsar, diasReales;
+  
+  if (modoScore) {
+    velasUsar = MAX_VELAS;
+    diasReales = (MAX_VELAS * tfMin) / (24 * 60);
+    document.getElementById('info-dias').textContent = '—';
+  } else {
+    velasUsar = Math.ceil(velasNecesarias);
+    diasReales = days;
+    document.getElementById('info-dias').textContent = days;
+  }
+  
+  document.getElementById('info-velas').textContent = velasUsar;
+  document.getElementById('info-tiempo').textContent = diasReales.toFixed(1) + ' dias';
+  document.getElementById('info-maxdias').textContent = diasMaximos.toFixed(1);
+}
+
+function fp(n) {
+  if (n===null||n===undefined||isNaN(n)) return '—';
+  if (n>=1000) return '$'+n.toLocaleString('en',{maximumFractionDigits:0});
+  if (n>=1) return '$'+n.toFixed(2);
+  if (n>=0.01) return '$'+n.toFixed(4);
+  if (n>=0.0001) return '$'+n.toFixed(6);
+  if (n>=0.000001) return '$'+n.toFixed(8);
+  return '$'+n.toExponential(2);
+}
+
+function fc(n) {
+  if (n===null||isNaN(n)) return '<span class="muted">—</span>';
+  return `<span class="${n>=0?'up':'dn'}">${n>=0?'+':''}${n.toFixed(2)}%</span>`;
+}
+
+function fv(v) {
+  if (v===null||v===undefined||isNaN(v)||v<=0) return '<span class="muted">—</span>';
+  if (v>=1e9) {
+    const num = (v/1e9).toFixed(2);
+    return num + '<span style="color:var(--vol)">B</span> USDT';
+  }
+  if (v>=1e6) {
+    const num = (v/1e6).toFixed(2);
+    return num + '<span style="color:var(--vol)">M</span> USDT';
+  }
+  if (v>=1e3) {
+    const num = (v/1e3).toFixed(2);
+    return num + '<span style="color:var(--vol)">K</span> USDT';
+  }
+  return v.toFixed(2) + ' USDT';
+}
+
+function fn(n,d=2){ return (n===null||n===undefined||isNaN(n))?'—':n.toFixed(d); }
+
+function formatDays(days) {
+  if (days < 1) {
+    const hrs = Math.round(days * 24);
+    return hrs + 'h';
+  }
+  return days.toFixed(1) + 'd';
+}
+
+function parseK(raw) {
+  const arr = Array.isArray(raw) ? raw : [];
+  return arr.map(k=>({o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));
+}
+
+function calcATR(ks,p=14) {
+  const numCandles = Math.min(ks.length, MAX_VELAS);
+  const minRequired = Math.max(p * 3, Math.ceil(numCandles * 0.3));
+  if(ks.length < minRequired) return null;
+  const trs=ks.slice(1).map((k,i)=>Math.max(k.h-k.l,Math.abs(k.h-ks[i].c),Math.abs(k.l-ks[i].c)));
+  let atr=trs.slice(0,p).reduce((a,b)=>a+b)/p;
+  const atrs=[];
+  for(let i=p;i<trs.length;i++){atr=(atr*(p-1)+trs[i])/p;atrs.push(atr);}
+  if(atrs.length<p) return null;
+  const recent=atrs.slice(-Math.min(p, atrs.length)).reduce((a,b)=>a+b)/Math.min(p,atrs.length);
+  const hist=atrs.reduce((a,b)=>a+b)/atrs.length;
+  return hist>0?recent/hist:null;
+}
+
+function calcBBW(ks,p=20) {
+  const numCandles = Math.min(ks.length, MAX_VELAS);
+  const useLen = Math.max(p, Math.ceil(numCandles * 0.5));
+  if(ks.length < useLen) return null;
+  const cl=ks.slice(-useLen).map(k=>k.c);
+  const mean=cl.reduce((a,b)=>a+b)/useLen;
+  const std=Math.sqrt(cl.reduce((a,b)=>a+(b-mean)**2,0)/useLen);
+  return mean>0?(std*4)/mean:null;
+}
+
+function calcADX(ks,p=14) {
+  const numCandles = Math.min(ks.length, MAX_VELAS);
+  const minRequired = Math.max(p*2+2, Math.ceil(numCandles * 0.5));
+  if(ks.length < minRequired) return null;
+  const trs=[],dmp=[],dmn=[];
+  for(let i=1;i<ks.length;i++){
+    const {h,l}=ks[i],ph=ks[i-1].h,pl=ks[i-1].l,pc=ks[i-1].c;
+    trs.push(Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc)));
+    const up=h-ph,dn=pl-l;
+    dmp.push(up>dn&&up>0?up:0);
+    dmn.push(dn>up&&dn>0?dn:0);
+  }
+  let atr=trs.slice(0,p).reduce((a,b)=>a+b)/p;
+  let dp=dmp.slice(0,p).reduce((a,b)=>a+b)/p;
+  let dn2=dmn.slice(0,p).reduce((a,b)=>a+b)/p;
+  const dxs=[];
+  for(let i=p;i<trs.length;i++){
+    atr=(atr*(p-1)+trs[i])/p;dp=(dp*(p-1)+dmp[i])/p;dn2=(dn2*(p-1)+dmn[i])/p;
+    const diP=atr>0?dp/atr*100:0,diN=atr>0?dn2/atr*100:0,s=diP+diN;
+    if(s>0) dxs.push(Math.abs(diP-diN)/s*100);
+  }
+  if(!dxs.length) return null;
+  return dxs.reduce((a,b)=>a+b)/dxs.length;
+}
+
+function calcVol(ks,p=20) {
+  const numCandles = Math.min(ks.length, MAX_VELAS);
+  const halfLen = Math.floor(numCandles / 2);
+  if(ks.length < halfLen * 2) return null;
+  const vols=ks.map(k=>k.v);
+  const recent=vols.slice(-halfLen).reduce((a,b)=>a+b)/halfLen;
+  const hist=vols.slice(0,halfLen).reduce((a,b)=>a+b)/halfLen;
+  return hist>0?recent/hist:null;
+}
+
+function calcDays(ks, tfMin) {
+  if(ks.length<10) return 0;
+  const maxH=Math.max(...ks.map(k=>k.h));
+  const tol=maxH*0.08;
+  const ceil=maxH-tol;
+  let count=0;
+  for(let i=0;i<ks.length;i++){
+    if(ks[i].h<=ceil*1.06) count++;
+  }
+  const diasReales = (count * tfMin) / (24 * 60);
+  return Math.round(diasReales * 10) / 10;
+}
+
+function calcScore(mode, atr, bbw, adx, vol, atrAbs, price) {
+  if (mode === 'scalp') {
+    let s = 0;
+    const atrPct = atrAbs && price ? (atrAbs / price * 100) : 0;
+    if(atrPct > 0) {
+      if(atrPct > 2) s += 35;
+      else if(atrPct > 1) s += 25;
+      else if(atrPct > 0.5) s += 15;
+      else s += 5;
+    }
+    if(bbw !== null) {
+      if(bbw > 0.15) s += 30;
+      else if(bbw > 0.1) s += 22;
+      else if(bbw > 0.06) s += 12;
+      else s += 4;
+    }
+    if(adx !== null) {
+      if(adx > 35) s += 25;
+      else if(adx > 25) s += 18;
+      else if(adx > 18) s += 10;
+      else s += 3;
+    }
+    if(vol !== null) {
+      if(vol > 1.5) s += 10;
+      else if(vol > 1.0) s += 7;
+      else if(vol > 0.7) s += 4;
+      else s += 1;
+    }
+    return Math.min(100, Math.round(s));
+  } else {
+    let s = 0;
+    if(atr !== null) { if(atr < 0.4) s += 40; else if(atr < 0.6) s += 28; else if(atr < 0.8) s += 16; else if(atr < 1.0) s += 6; }
+    if(bbw !== null) { if(bbw < 0.03) s += 30; else if(bbw < 0.06) s += 22; else if(bbw < 0.1) s += 13; else if(bbw < 0.18) s += 5; }
+    if(adx !== null) { if(adx < 12) s += 20; else if(adx < 18) s += 13; else if(adx < 25) s += 6; }
+    if(vol !== null) { if(vol < 0.4) s += 10; else if(vol < 0.65) s += 6; else if(vol < 0.9) s += 3; }
+    return Math.min(100, Math.round(s));
+  }
+}
+
+function calcVolPct(atrAbs, price) {
+  if (!atrAbs || !price || price <= 0) return null;
+  return (atrAbs / price * 100);
+}
+
+async function getKlines(sym, tf, limit, exchange, market) {
+  const ep = API[exchange][market];
+  const url = `${ep.klines}?symbol=${sym}&interval=${tf}&limit=${limit}`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP '+r.status);
+  const d = await r.json();
+  return parseK(d);
+}
+
+async function analyze(sym, tf, exchange, market, limit) {
+  try {
+    const tfMin = TF_CONFIG[tf].min;
+    const velasUsar = limit || MAX_VELAS;
+    const ks=await getKlines(sym,tf,velasUsar,exchange,market);
+    if(!ks||ks.length<30) return null;
+    const price=ks[ks.length-1].c;
+    const lb=Math.max(1,Math.round(24*60/tfMin));
+    const open24=ks[Math.max(0,ks.length-1-lb)].o;
+    const chg=open24>0?(price-open24)/open24*100:0;
+    const atr=calcATR(ks);
+    const bbw=calcBBW(ks);
+    const adx=calcADX(ks);
+    const vol=calcVol(ks);
+    const atrAbs = atr !== null ? atr * price : null;
+    const volPct = calcVolPct(atrAbs, price);
+    const sc=calcScore(currentMode, atr, bbw, adx, vol, atrAbs, price);
+    const days=calcDays(ks,tfMin);
+    return {sym,price,chg,volume:null,score:sc,atr,bbw,adx,vol,volPct,days,exchange,market};
+  } catch(e){return null;}
+}
+
+async function getPairs(exchange, market) {
+  try {
+    const ep = API[exchange][market];
+    const r=await fetch(ep.ticker);
+    const all=await r.json();
+    const arr=Array.isArray(all)?all:(all.data||[]);
+    return arr
+      .filter(t=>(t.symbol||t.Symbol||'').endsWith('USDT')&&parseFloat(t.quoteVolume||t.amount||0)>10000)
+      .sort((a,b)=>parseFloat(b.quoteVolume||b.amount||0)-parseFloat(a.quoteVolume||a.amount||0))
+      .map(t=>({symbol: t.symbol||t.Symbol, volume: parseFloat(t.quoteVolume||0)}));
+  } catch(e){
+    log('Error obteniendo pares: '+e.message,'err');
+    return [];
+  }
+}
+
+async function startScan() {
+  abort=false;
+  document.getElementById('btn-scan').style.display='none';
+  document.getElementById('btn-stop').style.display='inline-block';
+  document.getElementById('dot').className='dot on';
+  document.getElementById('hst').textContent='Escaneando...';
+  await runScan();
+  document.getElementById('btn-stop').style.display='none';
+  document.getElementById('btn-scan').style.display='inline-block';
+  document.getElementById('dot').className='dot';
+  document.getElementById('hst').textContent='Listo';
+}
+
+function stopScan() {
+  abort=true;
+  document.getElementById('btn-stop').style.display='none';
+  document.getElementById('btn-scan').style.display='inline-block';
+  document.getElementById('dot').className='dot';
+  document.getElementById('hst').textContent='Detenido';
+  log('Scan detenido.','warn');
+}
+
+async function runScan() {
+  const exchange=document.getElementById('exchange').value;
+  const market=document.getElementById('market').value;
+  const tf=document.getElementById('tf').value;
+  const minScore=parseFloat(document.getElementById('min-score').value)||0;
+  const minDays=parseFloat(document.getElementById('min-days').value)||0;
+  const pmin=document.getElementById('pmin').value!==''?parseFloat(document.getElementById('pmin').value):null;
+  const pmax=document.getElementById('pmax').value!==''?parseFloat(document.getElementById('pmax').value):null;
+
+  const tfMin = TF_CONFIG[tf].min;
+  const velasNecesarias = minDays * 24 * 60 / tfMin;
+  const excedeLimite = velasNecesarias > MAX_VELAS;
+  const modoScore = minDays === 0 || excedeLimite;
+  const velasUsar = modoScore ? MAX_VELAS : Math.ceil(velasNecesarias);
+
+  if (modoScore) {
+    const diasDisponibles = (MAX_VELAS * tfMin) / (24 * 60);
+    if (minDays === 0) {
+      log(`Modo Score (~${velasUsar} velas / ~${diasDisponibles.toFixed(1)} dias)...`,'info');
+    } else {
+      log(`Limite excedido. Modo Score (~${velasUsar} velas / ~${diasDisponibles.toFixed(1)} dias)...`,'warn');
+    }
+  } else {
+    log(`Acumulacion ${minDays} dias (~${velasUsar} velas)...`,'info');
+  }
+
+  data.main=[];updateCounts();renderTable();prog(0);
+
+  log(`Obteniendo pares de ${exchange} ${market} [${currentMode==='scalp'?'SCALP':'ACUM'}]...`,'info');
+  const pairs=await getPairs(exchange,market);
+  if(!pairs.length){log('No se obtienen pares. Verifica conexion.','err');return;}
+  log(`${pairs.length} pares. Analizando en modo ${currentMode==='scalp'?'SCALP':'ACUM'}...`,'info');
+
+  const BATCH=12;
+  let done=0,found=0;
+  const raw=[];
+
+  for(let i=0;i<pairs.length;i+=BATCH){
+    if(abort) break;
+    const batch=pairs.slice(i,i+BATCH);
+    const res=await Promise.all(batch.map(p=>analyze(p.symbol,tf,exchange,market,velasUsar)));
+    res.forEach((r,ri)=>{
+      if(!r) return;
+      r.sym=batch[ri].symbol;
+      r.volume=batch[ri].volume;
+      const pp=(pmin===null||r.price>=pmin)&&(pmax===null||r.price<=pmax);
+      const pd=currentMode==='scalp' || modoScore || (r.days>=minDays);
+      const ps=currentMode==='scalp' ? r.score>0 : r.score>=minScore;
+      if(pp&&pd&&ps){raw.push(r);found++;}
+    });
+    done+=batch.length;
+    prog(done/pairs.length*100);
+    log(`${exchange} ${market} [${currentMode==='scalp'?'SCALP':'ACUM'}]: ${Math.min(i+BATCH,pairs.length)}/${pairs.length} · encontradas: ${found}`,'info');
+    logStats(`${done}/${pairs.length}`);
+    if(i%(BATCH*5)===0&&raw.length){
+      data.main=[...raw].sort((a,b)=>b.score-a.score);
+      updateCounts();renderTable();
+    }
+    await sleep(70);
+  }
+
+  if(!abort){
+    data.main=raw.sort((a,b)=>b.score-a.score);
+    updateCounts();renderTable();prog(100);
+    document.getElementById('htime').textContent='Actualizado: '+new Date().toLocaleTimeString('es');
+    log(`Scan [${currentMode==='scalp'?'SCALP':'ACUM'}] completo. ${found} pares encontrados.`,found>0?'ok':'warn');
+    logStats(`${found} / ${pairs.length}`);
+    setTimeout(()=>prog(0),2000);
+  }
+}
+
+async function searchOne() {
+  let raw=document.getElementById('sinput').value.trim().toUpperCase();
+  if(!raw) return;
+  const exchange=document.getElementById('exchange').value;
+  const market=document.getElementById('market').value;
+  const tf=document.getElementById('tf').value;
+  const minDays=parseFloat(document.getElementById('min-days').value)||0;
+  const sym=raw.endsWith('USDT')?raw:raw+'USDT';
+
+  const tfMin = TF_CONFIG[tf].min;
+  const velasNecesarias = minDays * 24 * 60 / tfMin;
+  const excedeLimite = velasNecesarias > MAX_VELAS;
+  const modoScore = minDays === 0 || excedeLimite;
+  const velasUsar = modoScore ? MAX_VELAS : Math.ceil(velasNecesarias);
+
+  log(`Buscando ${sym} [${currentMode==='scalp'?'SCALP':'ACUM'}] (${velasUsar} velas)...`,'info');
+  data.srch=[];
+  const res=await analyze(sym,tf,exchange,market,velasUsar);
+  if(res){
+    res.sym=sym;
+    data.srch=[res];
+    document.getElementById('tab-srch').style.display='flex';
+    switchTab('srch');
+    log(`${sym} · Score: ${res.score} · Vol%: ${res.volPct!==null?res.volPct.toFixed(2)+'%':'—'}`,'ok');
+  } else {
+    log(`${sym} no encontrado en ${exchange} ${market}.`,'err');
+  }
+  updateCounts();
+}
+
+function updateCounts(){
+  document.getElementById('cnt-main').textContent=data.main.length;
+}
+
+function switchTab(t){
+  tab=t;
+  ['main','srch'].forEach(x=>{
+    const el=document.getElementById('tab-'+x);
+    if(el) el.classList.toggle('active',x===t);
+  });
+  renderTable();
+}
+
+function renderTable(){
+  const rows=[...(data[tab]||[])];
+
+  rows.sort((a,b)=>{
+    let av,bv;
+    if(sk==='_i'){av=data[tab].indexOf(a);bv=data[tab].indexOf(b);}
+    else if(sk==='estado'){av=a.score>=70?2:a.score>=45?1:0;bv=b.score>=70?2:b.score>=45?1:0;}
+    else{av=a[sk];bv=b[sk];}
+    if(av===null||av===undefined) av=sa?Infinity:-Infinity;
+    if(bv===null||bv===undefined) bv=sa?Infinity:-Infinity;
+    if(typeof av==='string') return sa?av.localeCompare(bv):bv.localeCompare(av);
+    return sa?(av>bv?1:-1):(av<bv?1:-1);
+  });
+
+  if(!rows.length){
+    document.getElementById('tbody').innerHTML=`<tr><td colspan="14" class="msg">${
+      document.getElementById('btn-stop').style.display==='inline-block'
+        ?'Analizando el mercado...'
+        :'Sin resultados. Baja Score min a 0 para ver todo.'
+    }</td></tr>`;
+    return;
+  }
+
+  const tf=document.getElementById('tf').value;
+  const exchange=document.getElementById('exchange').value;
+  const market=document.getElementById('market').value;
+  const isFut=market==='fut';
+  const tvMap={'1m':'1','3m':'3','5m':'5','15m':'15','1h':'60','4h':'240','1d':'D'};
+  const tvIv=tvMap[tf]||'1';
+
+  function tvSymbol(sym, exchange, market) {
+    const clean=sym.replace('_','').replace('USDT','');
+    if(exchange==='binance'){
+      return isFut ? `BINANCE:${clean}USDT.P` : `BINANCE:${clean}USDT`;
+    }
+  }
+
+  document.getElementById('tbody').innerHTML=rows.map((c,i)=>{
+    const sc=c.score;
+    const col=sc>=70?'var(--accent)':sc>=45?'var(--warn)':'var(--text3)';
+    const blbl=currentMode==='scalp'?(sc>=70?'HOT':sc>=45?'VOL':'NORMAL'):(sc>=70?'ACUM':sc>=45?'RANGO':'DEBIL');
+    const bcls=sc>=70?'b-hot':sc>=45?'b-warm':'b-cold';
+    const aOk=currentMode==='scalp'?(c.volPct!==null&&c.volPct>1):(c.atr!==null&&c.atr<0.7);
+    const bOk=currentMode==='scalp'?(c.bbw!==null&&c.bbw>0.1):(c.bbw!==null&&c.bbw<0.1);
+    const dOk=currentMode==='scalp'?(c.adx!==null&&c.adx>22):(c.adx!==null&&c.adx<22);
+    const vOk=currentMode==='scalp'?(c.vol!==null&&c.vol>1):(c.vol!==null&&c.vol<0.7);
+    const volPctStr=c.volPct!==null?c.volPct.toFixed(2)+'%':'—';
+    const volPctColor=currentMode==='scalp'?(c.volPct!==null&&c.volPct>1?'var(--warn)':'var(--text2)'):'var(--text2)';
+    const tvSym=tvSymbol(c.sym,exchange,market);
+    const tvUrl=`https://www.tradingview.com/widgetembed/?symbol=${encodeURIComponent(tvSym)}&interval=${tvIv}&theme=dark&style=1&locale=es&hide_side_toolbar=0&allow_symbol_change=1&save_image=0`;
+    const displaySym=c.sym.replace('USDT','').replace('_USDT','');
+    const label=`${displaySym}/USDT${isFut?' ·Perp':''}`;
+    return `<tr>
+      <td class="muted">${i+1}</td>
+      <td class="symcell" onclick="openChart('${tvUrl}','${label}')">${displaySym}<span style="color:var(--text3);font-size:10px">/USDT${isFut?' ·P':''}</span></td>
+      <td class="r">${fp(c.price)}</td>
+      <td class="r">${fc(c.chg)}</td>
+      <td class="r">${fv(c.volume)}</td>
+      <td class="r">
+        <div class="score-wrap">
+          <div class="sbg"><div class="sbar" style="width:${sc}%;background:${col}"></div></div>
+          <span class="snum" style="color:${col}">${sc}</span>
+        </div>
+      </td>
+      <td class="r" style="color:${aOk?'var(--accent)':'var(--text2)'}">${fn(c.atr)}</td>
+      <td class="r" style="color:${dOk?'var(--accent)':'var(--text2)'}">${fn(c.adx)}</td>
+      <td class="r" style="color:${bOk?'var(--accent)':'var(--text2)'}">${fn(c.bbw,4)}</td>
+      <td class="r" style="color:${vOk?'var(--accent)':'var(--text2)'}">${fn(c.vol)}</td>
+      <td class="r" style="color:${volPctColor}">${volPctStr}</td>
+      <td class="r">${formatDays(c.days)}</td>
+      <td><div class="inds">
+        <span class="ind ${aOk?'on':''}">${currentMode==='scalp'?'VOL%':'ATR'}</span>
+        <span class="ind ${bOk?'on':''}">BBW</span>
+        <span class="ind ${dOk?'on':''}">ADX</span>
+        <span class="ind ${vOk?'on':''}">VOL</span>
+      </div></td>
+      <td><span class="badge ${bcls}">${blbl}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function sortBy(th){
+  const key=th.dataset.key;
+  if(!key) return;
+  sa=(sk===key)?!sa:(key==='sym');
+  sk=key;
+  document.querySelectorAll('th').forEach(t=>{
+    t.classList.remove('act');
+    const a=t.querySelector('.arr');
+    if(a) a.textContent='';
+  });
+  th.classList.add('act');
+  const a=th.querySelector('.arr');
+  if(a) a.textContent=sa?' ↑':' ↓';
+  renderTable();
+}
+
+function openChart(url,label){
+  document.getElementById('ciframe').src=url;
+  document.getElementById('ctitle').textContent=label;
+  document.getElementById('cmodal').classList.add('open');
+}
+function bgClose(e){if(e.target===document.getElementById('cmodal'))closeChart();}
+function closeChart(){
+  document.getElementById('cmodal').classList.remove('open');
+  document.getElementById('ciframe').src='';
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') closeChart();
+  if(e.key==='Enter'&&document.activeElement.id==='sinput') searchOne();
+});
+
+updateVelasInfo();
+</script>
+</body>
+</html>
